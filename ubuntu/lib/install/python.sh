@@ -6,7 +6,7 @@ sudo apt update
 sudo apt upgrade -y
 
 # Install Python 3, pip, and venv
-sudo apt install -y python3 python3-pip python3.12-venv
+sudo apt install -y python3 python3-pip python3-venv
 
 # Create a virtual environment in the user's home directory if it doesn't exist
 VENV_DIR="$HOME/venv"

@@ -8,7 +8,7 @@ set -euo pipefail
 #  bash setup-tailscale.sh --dry-run
 
 AUTHKEY=""
-HOSTNAME=""
+TS_HOSTNAME=""
 DRY_RUN=0
 DO_UP=0
 
@@ -28,7 +28,7 @@ EOF
 while [[ ${#} -gt 0 ]]; do
     case "$1" in
         --authkey) AUTHKEY="$2"; shift 2;;
-        --hostname) HOSTNAME="$2"; shift 2;;
+        --hostname) TS_HOSTNAME="$2"; shift 2;;
         --up) DO_UP=1; shift;;
         --dry-run) DRY_RUN=1; shift;;
         -h|--help) print_help; exit 0;;
@@ -38,11 +38,9 @@ while [[ ${#} -gt 0 ]]; do
 done
 
 run_cmd(){
-    if [ "$DRY_RUN" -eq 1 ]; then
-        echo "+ $*"
-    else
-        echo "+ $*"
-        eval "$@"
+    echo "+ $*"
+    if [ "$DRY_RUN" -ne 1 ]; then
+        "$@"
     fi
 }
 
@@ -52,28 +50,29 @@ echo "Starting Tailscale setup"
 if command -v tailscale >/dev/null 2>&1 && command -v tailscaled >/dev/null 2>&1; then
     echo "Tailscale already installed."
 else
-    echo "Installing Tailscale (APT repository)"
+    echo "Installing Tailscale (official install script)"
     run_cmd sudo apt-get update
-    # Add apt repo and install
-    run_cmd sudo apt-get install -y curl gnupg apt-transport-https
-    run_cmd curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/focal.noarmor.gpg | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null
-    run_cmd sudo sh -c 'echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu focal main" > /etc/apt/sources.list.d/tailscale.list'
-    run_cmd sudo apt-get update
-    run_cmd sudo apt-get install -y tailscale
+    run_cmd sudo apt-get install -y curl
+    echo "+ curl -fsSL https://tailscale.com/install.sh | sh"
+    if [ "$DRY_RUN" -ne 1 ]; then
+        curl -fsSL https://tailscale.com/install.sh | sh
+    fi
 fi
 
 if [ "$DO_UP" -eq 1 ]; then
-    # Build up command
-    UP_CMD="sudo tailscale up"
-    [ -n "$AUTHKEY" ] && UP_CMD="$UP_CMD --authkey $AUTHKEY"
-    [ -n "$HOSTNAME" ] && UP_CMD="$UP_CMD --hostname $HOSTNAME"
+    UP_CMD=(sudo tailscale up)
+    [ -n "$AUTHKEY" ] && UP_CMD+=(--authkey "$AUTHKEY")
+    [ -n "$TS_HOSTNAME" ] && UP_CMD+=(--hostname "$TS_HOSTNAME")
 
-    echo "Running: $UP_CMD"
-    run_cmd $UP_CMD
-    echo "tailscale up executed"
+    # Don't echo the auth key
+    echo "Running: tailscale up${TS_HOSTNAME:+ --hostname $TS_HOSTNAME}${AUTHKEY:+ --authkey ****}"
+    if [ "$DRY_RUN" -ne 1 ]; then
+        "${UP_CMD[@]}"
+        echo "tailscale up executed"
+    fi
 else
     echo "Install complete. Run 'sudo tailscale up' to authenticate this device to your Tailnet."
-    if [ -n "$AUTHKEY" ] || [ -n "$HOSTNAME" ]; then
+    if [ -n "$AUTHKEY" ] || [ -n "$TS_HOSTNAME" ]; then
         echo "You can re-run this script with --up to automatically run 'tailscale up' with the provided flags."
     fi
 fi

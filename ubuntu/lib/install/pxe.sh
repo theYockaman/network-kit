@@ -135,8 +135,10 @@ find_iso_on_page(){
   return 1
 }
 
-require_cmd rsync
-require_cmd tee
+if [ "$DRY_RUN" -ne 1 ]; then
+  # rsync is installed below if missing, so only tee is a hard prerequisite
+  require_cmd tee
+fi
 
 echo "Setting up PXE (image=$IMAGE)"
 

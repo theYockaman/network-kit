@@ -57,7 +57,9 @@ network:
   ethernets:
     ${INTERFACE}:
       addresses: [${ADDRESS}]
-      gateway4: ${GATEWAY}
+      routes:
+        - to: default
+          via: ${GATEWAY}
       nameservers:
         addresses: [$(echo "${NAMESERVERS}" | sed "s/,/, /g")]
 EOF
@@ -85,10 +87,10 @@ if [ "$ASSUME_YES" -ne 1 ]; then
     esac
 fi
 
-echo "Backing up existing netplan files to /etc/netplan/backup-$(date +%s)"
-sudo mkdir -p /etc/netplan
-sudo mkdir -p /etc/netplan/backup-$(date +%s)
-sudo cp -a /etc/netplan/*.yaml /etc/netplan/backup-$(date +%s) 2>/dev/null || true
+BACKUP_DIR="/etc/netplan/backup-$(date +%s)"
+echo "Backing up existing netplan files to $BACKUP_DIR"
+sudo mkdir -p "$BACKUP_DIR"
+sudo cp -a /etc/netplan/*.yaml "$BACKUP_DIR" 2>/dev/null || true
 
 echo "Writing netplan YAML to $NETPLAN_FILE"
 echo "$YAML_CONTENT" | sudo tee "$NETPLAN_FILE" > /dev/null

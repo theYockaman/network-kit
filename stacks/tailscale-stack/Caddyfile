@@ -1,0 +1,41 @@
+# Reverse proxy for *.yockey-crop. Names are resolved by Pi-hole (see FTLCONF_dns_hosts).
+# "tls internal" = Caddy's own local CA. Install caddy-root.crt on each device (README section 5).
+# Host apps are reached through host.docker.internal; compose services by their service name.
+# See docs/caddy.md for how this file works.
+
+# Shared settings for every site: HTTPS, compression, security headers, access log.
+(common) {
+	tls internal
+	encode zstd gzip
+	header {
+		# Browsers must use HTTPS for 30 days (kept short because the CA is private)
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options "nosniff"
+		# "?" = only set if the app didn't already send its own value
+		?Referrer-Policy "no-referrer"
+		?X-Frame-Options "SAMEORIGIN"
+		# Don't advertise the server software
+		-Server
+	}
+	log
+}
+
+pihole.yockey-crop {
+	import common
+	reverse_proxy pihole:80
+}
+
+whoami.yockey-crop {
+	import common
+	reverse_proxy whoami:80
+}
+
+carbone.yockey-crop {
+	import common
+	reverse_proxy host.docker.internal:4000
+}
+
+asset-viewer.yockey-crop {
+	import common
+	reverse_proxy host.docker.internal:3005
+}

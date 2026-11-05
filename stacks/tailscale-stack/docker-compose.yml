@@ -1,0 +1,94 @@
+# Pi-hole (DNS) + Caddy (reverse proxy / HTTPS) + optional demo app.
+# Name flow:  device -> Pi-hole (name -> Tailscale IP) -> Caddy (name -> app)
+# Run:   docker compose up -d
+# Demo:  docker compose --profile demo up -d
+# Docs:  README.md and docs/
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  pihole:
+    image: ${PIHOLE_IMAGE}
+    container_name: pihole
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP}:53:53/tcp"
+      - "${TAILSCALE_IP}:53:53/udp"
+      # Direct web UI on localhost only (http://localhost:8080/admin). Other devices use https://pihole.<domain>/admin via Caddy.
+      - "127.0.0.1:${PIHOLE_UI_PORT}:80/tcp"
+    environment:
+      TZ: ${TZ}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      # Required so Pi-hole answers queries arriving from 100.x tailnet addresses.
+      FTLCONF_dns_listeningMode: all
+      FTLCONF_dns_upstreams: ${PIHOLE_UPSTREAMS}
+      # Hardening
+      FTLCONF_dns_dnssec: "true"              # validate DNSSEC signatures
+      FTLCONF_dns_domainNeeded: "true"        # never forward bare names (no dots) upstream
+      FTLCONF_dns_bogusPriv: "true"           # never forward private-range reverse lookups upstream
+      FTLCONF_dns_rateLimit_count: "1000"     # max queries per client per interval...
+      FTLCONF_dns_rateLimit_interval: "60"    # ...per this many seconds (blunts a misbehaving client)
+      # Local DNS: every *.yockey-crop name points at this host's Tailscale IP (Caddy).
+      # Keep in sync with the Caddyfile.
+      FTLCONF_dns_hosts: "${TAILSCALE_IP} pihole.${LOCAL_DOMAIN};${TAILSCALE_IP} whoami.${LOCAL_DOMAIN};${TAILSCALE_IP} carbone.${LOCAL_DOMAIN};${TAILSCALE_IP} asset-viewer.${LOCAL_DOMAIN}"
+    volumes:
+      - ./etc-pihole:/etc/pihole
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
+    logging: *default-logging
+
+  # Reverse proxy: name -> app, with HTTPS from Caddy's local CA.
+  caddy:
+    image: ${CADDY_IMAGE}
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "${TAILSCALE_IP}:80:80"
+      - "${TAILSCALE_IP}:443:443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    # Hardening: read-only filesystem, no capabilities except binding ports 80/443
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200
+    logging: *default-logging
+    depends_on:
+      - pihole
+
+  # Simple test app (profile "demo"): echoes request info. Handy for verifying DNS + HTTPS.
+  whoami:
+    image: ${WHOAMI_IMAGE}
+    container_name: whoami
+    restart: unless-stopped
+    profiles: ["demo"]
+    ports:
+      - "127.0.0.1:${DEMO_APP_PORT}:80"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging: *default-logging
+
+volumes:
+  caddy_data:
+  caddy_config:

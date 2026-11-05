@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 START_DIR="$(pwd)"
 APP_NAME="network-utility"
@@ -33,21 +34,22 @@ echo "📥 Downloading repository..."
 sudo git clone "https://github.com/theYockaman/$APP_NAME.git" "$INSTALL_DIR"
 
 
-# Simple installer for git-utility on Ubuntu
+# Simple installer for network-utility on Ubuntu
 echo "Installing $APP_NAME..."
 
 # 1. Copy bin files
 echo "Copying binaries to $BIN_DIR..."
-sudo cp $INSTALL_DIR/ubuntu/bin/$APP_NAME "$BIN_DIR/"
+sudo cp "$INSTALL_DIR/ubuntu/bin/$APP_NAME" "$BIN_DIR/"
 sudo chmod +x "$BIN_DIR/$APP_NAME"
 
 # 2. Copy lib files
 echo "Copying libraries to $LIB_DIR..."
 sudo mkdir -p "$LIB_DIR"
-sudo cp -r $INSTALL_DIR/ubuntu/lib/* "$LIB_DIR/"
+sudo cp -r "$INSTALL_DIR"/ubuntu/lib/* "$LIB_DIR/"
+sudo cp -r "$INSTALL_DIR"/stacks/tailscale-stack "$LIB_DIR/tailscale-stack"
 
 echo "Removing original repository folder: $APP_NAME"
-sudo rm -rf $INSTALL_DIR
+sudo rm -rf "$INSTALL_DIR"
 
 echo "$APP_NAME installed successfully!"
 echo "You can run it by typing '$APP_NAME' in the terminal."

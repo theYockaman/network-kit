@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Update and install prerequisites
 sudo apt update
@@ -21,7 +21,7 @@ sudo apt update
 sudo apt install -y nordvpn
 
 # Get NordVPN token from parameter or prompt
-if [ -n "$1" ]; then
+if [ -n "${1:-}" ]; then
     NORDVPN_TOKEN="$1"
 else
     read -s -p "Enter your NordVPN token: " NORDVPN_TOKEN

@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# network-utility for macOS (compatible with the stock bash 3.2)
+set -eu
+
+APP_NAME="network-utility"
+
+usage() {
+    cat <<USAGE
+Usage: $APP_NAME [COMMAND] [OPTIONS]
+
+Network Utility (macOS) - Manage network configurations and services
+
+COMMANDS:
+    (no command)              Launch interactive menu
+    help                      Show this help message
+    install static-ip [...]   Configure a static IPv4 address (networksetup)
+    install tailscale [...]   Install Tailscale via Homebrew
+    install nordvpn           Install NordVPN via Homebrew
+    install pxe               Not supported on macOS (use the Ubuntu version)
+    delete                    Remove network-utility
+
+static-ip options:
+    --service NAME            Network service, e.g. "Wi-Fi" (default: Wi-Fi)
+    --address ADDR/CIDR       IPv4 address with prefix, e.g. 192.168.1.50/24
+    --gateway GATEWAY         IPv4 router
+    --nameservers CSV         Comma-separated DNS servers
+    --dhcp                    Switch the service back to DHCP
+    --dry-run                 Print the commands without running them
+    -y, --yes                 Skip confirmation
+
+tailscale options:
+    --up                      Run 'tailscale up' after install
+    --authkey KEY             Auth key for 'tailscale up'
+    --hostname NAME           Hostname for 'tailscale up'
+    --dry-run                 Print actions only
+USAGE
+}
+
+DRY_RUN=0
+
+run() {
+    echo "+ $*"
+    if [ "$DRY_RUN" -ne 1 ]; then "$@"; fi
+}
+
+need_brew() {
+    if ! command -v brew >/dev/null 2>&1; then
+        echo "Homebrew is required: https://brew.sh" >&2
+        [ "$DRY_RUN" -eq 1 ] || exit 1
+    fi
+}
+
+cidr_to_mask() {
+    local bits=$1 mask="" i octet
+    for i in 1 2 3 4; do
+        if [ "$bits" -ge 8 ]; then octet=255; bits=$((bits - 8))
+        elif [ "$bits" -gt 0 ]; then octet=$((256 - (1 << (8 - bits)))); bits=0
+        else octet=0; fi
+        mask="$mask${mask:+.}$octet"
+    done
+    echo "$mask"
+}
+
+install_static_ip() {
+    local service="Wi-Fi" address="" gateway="" ns="" dhcp=0 yes=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --service) service="$2"; shift 2;;
+            --address) address="$2"; shift 2;;
+            --gateway) gateway="$2"; shift 2;;
+            --nameservers) ns="$2"; shift 2;;
+            --dhcp) dhcp=1; shift;;
+            --dry-run) DRY_RUN=1; shift;;
+            -y|--yes) yes=1; shift;;
+            -h|--help) usage; return 0;;
+            *) echo "Unknown option: $1" >&2; return 2;;
+        esac
+    done
+    if [ "$dhcp" -eq 1 ]; then
+        run sudo networksetup -setdhcp "$service"
+        run sudo networksetup -setdnsservers "$service" empty
+        return 0
+    fi
+    if [ -z "$address" ] || [ -z "$gateway" ]; then
+        echo "--address and --gateway are required (or use --dhcp)" >&2; return 2
+    fi
+    case "$address" in
+        */*) ;;
+        *) echo "--address must include a prefix length, e.g. 192.168.1.50/24" >&2; return 2;;
+    esac
+    local ip="${address%/*}" prefix="${address#*/}"
+    local mask; mask=$(cidr_to_mask "$prefix")
+    if [ "$yes" -ne 1 ] && [ "$DRY_RUN" -ne 1 ]; then
+        printf 'Set %s to %s (%s) via %s? [y/N] ' "$service" "$ip" "$mask" "$gateway"
+        read -r resp || resp=""
+        case "$resp" in [yY]*) ;; *) echo "Aborted."; return 1;; esac
+    fi
+    run sudo networksetup -setmanual "$service" "$ip" "$mask" "$gateway"
+    if [ -n "$ns" ]; then
+        local servers
+        servers=$(echo "$ns" | tr ',' ' ')
+        # shellcheck disable=SC2086
+        run sudo networksetup -setdnsservers "$service" $servers
+    fi
+}
+
+install_tailscale() {
+    local up=0 authkey="" host=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --up) up=1; shift;;
+            --authkey) authkey="$2"; shift 2;;
+            --hostname) host="$2"; shift 2;;
+            --dry-run) DRY_RUN=1; shift;;
+            -h|--help) usage; return 0;;
+            *) echo "Unknown option: $1" >&2; return 2;;
+        esac
+    done
+    echo "Starting Tailscale setup"
+    need_brew
+    if command -v tailscale >/dev/null 2>&1; then
+        echo "Tailscale already installed."
+    else
+        run brew install --cask tailscale
+    fi
+    if [ "$up" -eq 1 ]; then
+        local cmd=(tailscale up)
+        [ -n "$authkey" ] && cmd+=(--authkey "$authkey")
+        [ -n "$host" ] && cmd+=(--hostname "$host")
+        echo "+ tailscale up${host:+ --hostname $host}${authkey:+ --authkey ****}"
+        [ "$DRY_RUN" -eq 1 ] || "${cmd[@]}"
+    fi
+}
+
+install_nordvpn() {
+    local a
+    for a in "$@"; do [ "$a" = "--dry-run" ] && DRY_RUN=1; done
+    need_brew
+    run brew install --cask nordvpn
+    echo "Open the NordVPN app to log in."
+}
+
+delete_app() {
+    local self; self=$(command -v "$APP_NAME" || true)
+    if [ -n "$self" ]; then sudo rm -f "$self"; echo "Removed $self"; fi
+    echo "$APP_NAME has been removed."
+}
+
+main_menu() {
+    local c s a g d
+    while true; do
+        echo
+        echo "Network Utility (macOS)"
+        echo "  1) Static IP   2) Tailscale   3) NordVPN   4) Delete   5) Exit"
+        printf 'Choose: '
+        read -r c || exit 0
+        case "$c" in
+            1) printf 'Service [Wi-Fi]: '; read -r s; printf 'Address/CIDR: '; read -r a
+               printf 'Gateway: '; read -r g; printf 'DNS (csv, optional): '; read -r d
+               install_static_ip --service "${s:-Wi-Fi}" --address "$a" --gateway "$g" ${d:+--nameservers "$d"} || true ;;
+            2) install_tailscale || true ;;
+            3) install_nordvpn || true ;;
+            4) delete_app; exit 0 ;;
+            5) exit 0 ;;
+            *) echo "Invalid choice" ;;
+        esac
+    done
+}
+
+if [ $# -eq 0 ]; then main_menu; exit 0; fi
+cmd=$1; shift
+case "$cmd" in
+    help|-h|--help) usage ;;
+    install)
+        [ $# -ge 1 ] || { echo "Error: 'install' requires a subcommand" >&2; usage; exit 1; }
+        sub=$1; shift
+        case "$sub" in
+            static-ip) install_static_ip "$@" ;;
+            tailscale) install_tailscale "$@" ;;
+            nordvpn) install_nordvpn "$@" ;;
+            pxe) echo "PXE server setup is only supported on Ubuntu/Debian." >&2; exit 1 ;;
+            *) echo "Unknown install subcommand: $sub" >&2; usage; exit 1 ;;
+        esac ;;
+    delete) delete_app ;;
+    exit|quit) exit 0 ;;
+    *) echo "Unknown command: $cmd" >&2; usage; exit 1 ;;
+esac

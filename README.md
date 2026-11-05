@@ -1,194 +1,83 @@
 # network-utility
 
-A comprehensive network configuration and management utility for Ubuntu/Debian systems. Provides both interactive menu and CLI interfaces for common network tasks.
+Set up common network services from one command or menu: static IPs, a PXE boot server, Tailscale, NordVPN, and a private DNS + HTTPS stack for your tailnet. Installers are idempotent, so they are safe to re-run.
 
-## Features
+| Feature | Ubuntu / Debian | macOS | Windows |
+|---|:-:|:-:|:-:|
+| Interactive menu + CLI (`network-utility`) | ✅ | ✅ | ✅ |
+| Static IP | ✅ netplan | ✅ `networksetup` | ✅ |
+| Tailscale | ✅ | ✅ Homebrew | ✅ winget |
+| NordVPN | ✅ | ✅ Homebrew | ✅ winget |
+| PXE boot server | ✅ | – | – |
+| SSH server, Python | ✅ | – | – |
+| Tailscale stack (Pi-hole + Caddy) | ✅ | ✅ script | ✅ script |
 
-- **Static IP Configuration**: Configure static IP addresses via netplan
-- **PXE Boot Server**: Set up and manage PXE/NFS/TFTP boot servers
-- **Tailscale VPN**: Install and configure Tailscale mesh VPN
-- **NordVPN**: Install and configure NordVPN
-- **Dual Interface**: Interactive whiptail menu or command-line interface
-- **Idempotent Installers**: Safe to run multiple times
+## Quick start
 
-## Installation
-
-### Ubuntu/Debian
-
+**Ubuntu / Debian**
 ```bash
 sudo curl -s https://raw.githubusercontent.com/theYockaman/network-utility/main/ubuntu/install.sh | sudo bash
 ```
 
-### Manual Installation
-
+**macOS**
 ```bash
-git clone https://github.com/theYockaman/network-utility.git
-cd network-utility
-sudo bash ubuntu/install.sh
+curl -fsSL https://raw.githubusercontent.com/theYockaman/network-utility/main/macos/install.sh | bash
 ```
 
-## Usage
-
-### Interactive Menu
-
-Launch the interactive menu by running without arguments:
-
-```bash
-network-utility
+**Windows (elevated PowerShell)**
+```powershell
+irm https://raw.githubusercontent.com/theYockaman/network-utility/main/windows/install.ps1 | iex
 ```
 
-This will present a whiptail menu with options for:
-- Install Static IP
-- Install PXE
-- Install Tailscale
-- Install NordVPN
-- Delete (uninstall network-utility)
-- Exit
+Then run `network-utility` for the menu, or `network-utility help` for the CLI. More options: [docs/installation.md](docs/installation.md).
 
-### Command-Line Interface
+## Commands
 
-#### Get Help
+| Command | Purpose | Guide |
+|---|---|---|
+| `install static-ip` | Static IP address | [static-ip](docs/features/static-ip.md) |
+| `install pxe` | PXE/TFTP/NFS boot server (Ubuntu) | [pxe](docs/features/pxe.md) |
+| `install tailscale` | Tailscale VPN | [tailscale](docs/features/tailscale.md) |
+| `install tailscale-stack` | Pi-hole DNS + Caddy HTTPS for your tailnet (Docker) | [tailscale-stack](docs/features/tailscale-stack.md) |
+| `install nordvpn` | NordVPN | [nordvpn](docs/features/nordvpn.md) |
+| `install ssh` / `install python` | OpenSSH server / Python 3 + venv (Ubuntu) | [ssh-python](docs/features/ssh-python.md) |
+| `delete` | Remove network-utility | [usage](docs/usage.md) |
 
-```bash
-network-utility help
+Installers accept `--help` and, where noted in the guides, `--dry-run` (`-DryRun` on Windows).
+
+## Repository layout
+
+```
+network-utility/
+├── ubuntu/            CLI, installers, system installer, tests
+├── macos/             macOS CLI + tailscale-stack installer
+├── windows/           Windows CLI + tailscale-stack installer (PowerShell)
+├── stacks/
+│   └── tailscale-stack/   Docker Compose stack, with its own docs/
+├── pxe/               Standalone PXE script (legacy)
+└── docs/              Project documentation
 ```
 
-#### Static IP Configuration
+How the pieces fit: [docs/architecture.md](docs/architecture.md).
 
-Configure a static IP address:
+## Documentation
 
-```bash
-# Dry run (preview configuration)
-network-utility install static-ip --interface eth0 --address 192.168.4.139/24 --gateway 192.168.4.1 --dry-run
-
-# Apply configuration
-sudo network-utility install static-ip --interface eth0 --address 192.168.4.139/24 --gateway 192.168.4.1 --nameservers 8.8.8.8,1.1.1.1 --apply -y
-```
-
-Options:
-- `--interface IFACE`: Network interface (default: eth0)
-- `--address ADDR/CIDR`: IPv4 address with CIDR notation
-- `--gateway GATEWAY`: IPv4 gateway
-- `--nameservers CSV`: Comma-separated DNS servers
-- `--apply`: Apply configuration immediately
-- `--dry-run`: Preview configuration without applying
-- `-y, --yes`: Skip confirmation prompts
-
-#### PXE Boot Server
-
-Set up a PXE boot server:
-
-```bash
-# Default setup (Ubuntu LTS headless)
-sudo network-utility install pxe --interface eth0 --static-ip 192.168.4.139
-
-# Custom ISO from local file
-sudo network-utility install pxe --image custom --custom-iso /path/to/image.iso --force
-
-# Download and serve an ISO from URL
-sudo network-utility install pxe --image custom --image-url https://example.com/image.iso --force
-
-# Dry run
-network-utility install pxe --dry-run
-```
-
-Options:
-- `--interface IFACE`: Network interface (default: eth0)
-- `--static-ip IP`: PXE/NFS host IP (default: 192.168.4.139)
-- `--image NAME`: Image type ('ubuntu-lts-headless' or 'custom')
-- `--custom-iso PATH`: Path to custom ISO file
-- `--image-url URL`: Download ISO from URL
-- `--force`: Overwrite existing image
-- `--dry-run`: Preview actions without executing
-
-**Important Notes:**
-
-The PXE installer automatically handles compatibility with `systemd-resolved`:
-- When `systemd-resolved` is active, dnsmasq is configured in DHCP/TFTP-only mode (`port=0`) to avoid DNS port conflicts
-- The installer uses `bind-dynamic` instead of `bind-interfaces` to avoid address binding races during network interface initialization
-- The installer waits for the static IP to be configured before starting dnsmasq, preventing startup failures
-
-If you need dnsmasq to provide DNS services instead of just DHCP/TFTP, you should disable `systemd-resolved` before running the installer:
-```bash
-sudo systemctl disable --now systemd-resolved
-sudo rm -f /etc/resolv.conf
-sudo ln -s /run/systemd/resolve/resolv.conf /etc/resolv.conf
-```
-
-#### Tailscale VPN
-
-Install and configure Tailscale:
-
-```bash
-# Install only
-sudo network-utility install tailscale
-
-# Install and connect with auth key
-sudo network-utility install tailscale --authkey tskey-... --hostname myserver --up
-
-# Dry run
-network-utility install tailscale --dry-run
-```
-
-Options:
-- `--authkey KEY`: Tailscale auth key (tskey-...)
-- `--hostname NAME`: Set device hostname
-- `--up`: Run 'tailscale up' after installation
-- `--dry-run`: Preview actions without executing
-
-#### NordVPN
-
-Install and configure NordVPN:
-
-```bash
-# Interactive (will prompt for token)
-sudo network-utility install nordvpn
-
-# With token as argument
-sudo network-utility install nordvpn YOUR_NORDVPN_TOKEN
-```
-
-#### Uninstall
-
-Remove network-utility from your system:
-
-```bash
-network-utility delete
-```
+[Installation](docs/installation.md) · [Usage](docs/usage.md) · [Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## Testing
 
-Run the test suite:
-
 ```bash
-bash ubuntu/tests/test_network_utility.sh
-```
-
-## Architecture
-
-```
-ubuntu/
-├── bin/
-│   └── network-utility          # Main entrypoint with dual-mode CLI
-├── lib/
-│   ├── utils.sh                 # Shared utility functions
-│   └── install/
-│       ├── static-ip.sh         # Static IP installer
-│       ├── pxe.sh              # PXE server installer
-│       ├── tailscale.sh        # Tailscale installer
-│       └── nordvpn.sh          # NordVPN installer
-├── install.sh                   # System installer
-└── tests/
-    └── test_network_utility.sh  # Test suite
+make test     # all suites in ubuntu/tests
+make check    # shellcheck + tests
 ```
 
 ## Requirements
 
-- Ubuntu/Debian Linux
-- Bash 4.0+
-- sudo privileges for installation and configuration
-- whiptail (auto-installed for interactive menu)
+- Ubuntu/Debian: Bash 4+, sudo, whiptail (auto-installed)
+- macOS: Homebrew
+- Windows: elevated PowerShell, winget
+- Tailscale stack: Docker and a connected Tailscale on any OS
 
 ## License
 
-MIT License - See LICENSE file for details 
+MIT, see [LICENSE](LICENSE).
