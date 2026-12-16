@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $dest = Join-Path $env:LOCALAPPDATA 'network-utility'
 New-Item -ItemType Directory -Force $dest | Out-Null
-$url = 'https://raw.githubusercontent.com/theYockaman/network-utility/main/windows/network-utility.ps1'
+$url = 'https://raw.githubusercontent.com/theYockaman/network-kit/main/windows/network-utility.ps1'
 $script = Join-Path $dest 'network-utility.ps1'
 if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'network-utility.ps1'))) {
     Copy-Item (Join-Path $PSScriptRoot 'network-utility.ps1') $script -Force
