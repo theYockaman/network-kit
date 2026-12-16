@@ -1,0 +1,100 @@
+[project]
+name = "network-kit"
+version = "0.1.0"
+description = "Set up static IPs, a PXE boot server, Tailscale, NordVPN, SSH, Python and a Pi-hole + Caddy stack from one CLI."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "theYockaman" }]
+requires-python = ">=3.11"
+keywords = ["network", "static-ip", "netplan", "pxe", "tailscale", "pi-hole", "caddy", "nordvpn", "cli"]
+classifiers = [
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: System :: Networking",
+    "Topic :: System :: Systems Administration",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/theYockaman/network-kit"
+Issues = "https://github.com/theYockaman/network-kit/issues"
+Changelog = "https://github.com/theYockaman/network-kit/blob/main/CHANGELOG.md"
+
+[project.scripts]
+network-kit = "network_kit.cli:main"
+
+# mypy's compiled wheels load DLLs that Windows Smart App Control blocks, so install it from source
+# (pure Python): a little slower, but it runs on every machine.
+[tool.uv]
+no-binary-package = ["mypy"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# The sdist holds what's needed to build and test the package; pyproject.toml, the README and
+# the LICENSE are always added. Repo files (agent docs, editor settings) stay out.
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "CHANGELOG.md"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # import sorting
+    "N",   # naming
+    "UP",  # modern syntax for the minimum Python
+    "B",   # bugbear
+    "SIM", # simplifications
+    "PT",  # pytest style
+    "RUF", # ruff's own rules
+    "D",   # docstrings
+]
+ignore = ["D105", "D107"] # magic methods and __init__ don't need their own docstrings
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+# tests/fakes.py (the fake Runner) is imported by the tests as `fakes`.
+pythonpath = ["tests"]
+addopts = [
+    "--doctest-modules",
+    "--import-mode=importlib",
+    "--strict-markers",
+    "--strict-config",
+    "-ra",
+]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["network_kit"]
+omit = ["*/__main__.py"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true

@@ -1,0 +1,14 @@
+# Weekly update PRs, minor and patch bumps grouped into one, majors on their own. There is no CI
+# workflow, so check each PR locally before merging:
+#   gh pr checkout <number> && uv sync --locked && uv run scripts/check.py
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
