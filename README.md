@@ -16,17 +16,17 @@ Set up common network services from one command or menu: static IPs, a PXE boot 
 
 **Ubuntu / Debian**
 ```bash
-sudo curl -s https://raw.githubusercontent.com/theYockaman/network-utility/main/ubuntu/install.sh | sudo bash
+sudo curl -s https://raw.githubusercontent.com/theYockaman/network-kit/main/ubuntu/install.sh | sudo bash
 ```
 
 **macOS**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/theYockaman/network-utility/main/macos/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/theYockaman/network-kit/main/macos/install.sh | bash
 ```
 
 **Windows (elevated PowerShell)**
 ```powershell
-irm https://raw.githubusercontent.com/theYockaman/network-utility/main/windows/install.ps1 | iex
+irm https://raw.githubusercontent.com/theYockaman/network-kit/main/windows/install.ps1 | iex
 ```
 
 Then run `network-utility` for the menu, or `network-utility help` for the CLI. More options: [docs/installation.md](docs/installation.md).

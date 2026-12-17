@@ -5,13 +5,13 @@
 One line:
 
 ```bash
-sudo curl -s https://raw.githubusercontent.com/theYockaman/network-utility/main/ubuntu/install.sh | sudo bash
+sudo curl -s https://raw.githubusercontent.com/theYockaman/network-kit/main/ubuntu/install.sh | sudo bash
 ```
 
 Manual:
 
 ```bash
-git clone https://github.com/theYockaman/network-utility.git
+git clone https://github.com/theYockaman/network-kit.git
 cd network-utility
 sudo bash ubuntu/install.sh
 ```
@@ -27,7 +27,7 @@ The installer clones the repo to `/opt/github/network-utility`, copies files, an
 ## macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/theYockaman/network-utility/main/macos/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/theYockaman/network-kit/main/macos/install.sh | bash
 ```
 
 Supports `static-ip` (via `networksetup`), `tailscale` and `nordvpn` (via Homebrew).
@@ -37,7 +37,7 @@ Supports `static-ip` (via `networksetup`), `tailscale` and `nordvpn` (via Homebr
 In an elevated PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/theYockaman/network-utility/main/windows/install.ps1 | iex
+irm https://raw.githubusercontent.com/theYockaman/network-kit/main/windows/install.ps1 | iex
 ```
 
 Installs a `network-utility` command (PowerShell script plus a `.cmd` shim on your user PATH). Supports `static-ip`, `tailscale` and `nordvpn` (via winget). Open a new terminal afterwards.
