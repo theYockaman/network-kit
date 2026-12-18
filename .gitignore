@@ -1,23 +1,34 @@
-# Temporary files
-*.tmp
+# Virtual environment
+.venv/
+
+# Build output
+dist/
+build/
+*.egg-info/
+
+# Caches
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Test output
+.coverage
+coverage.xml
+htmlcov/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
 *.log
-*~
+
+# OS / editor
 .DS_Store
-
-# Build artifacts
-*.deb
-*.rpm
-
-# Test artifacts
-/tmp/
-test_results/
-
-# IDE files
-.vscode/
+Thumbs.db
 .idea/
-*.swp
-*.swo
-
-# Downloaded ISOs and temporary download files
-*.iso
-/var/tmp/
+.vscode/*
+!.vscode/extensions.json
