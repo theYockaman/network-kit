@@ -6,12 +6,15 @@ and changes nothing), and returns a summary for the user. What an installer writ
 pure ``render_*`` function, so it can be checked without touching the system.
 """
 
+from ._pxe_boot import BootEntry, render_grub_cfg, render_pxelinux_cfg
 from .nordvpn import NordVpnOptions, install_nordvpn
 from .pxe import (
     PxeOptions,
+    boot_entries,
     install_pxe,
     render_dnsmasq_conf,
     render_exports,
+    render_images_export,
     render_pxelinux_menu,
 )
 from .python_venv import install_python
@@ -35,11 +38,13 @@ from .tailscale_stack import (
 )
 
 __all__ = [
+    "BootEntry",
     "NordVpnOptions",
     "PxeOptions",
     "StaticIpOptions",
     "TailscaleOptions",
     "TailscaleStackOptions",
+    "boot_entries",
     "default_stack_dir",
     "install_nordvpn",
     "install_pxe",
@@ -52,7 +57,10 @@ __all__ = [
     "render_dnsmasq_conf",
     "render_env",
     "render_exports",
+    "render_grub_cfg",
+    "render_images_export",
     "render_netplan",
+    "render_pxelinux_cfg",
     "render_pxelinux_menu",
     "stack_files",
     "static_ip_defaults",

@@ -6,7 +6,7 @@ network-kit (console script)
      │                             runs the menu; returns (exit code, output), never prints
      └─ installers/<name>.py       one module per `install <name>`; builds the plan per OS
           ├─ render_*()            pure functions for every file written (netplan YAML,
-          │                        dnsmasq, pxelinux menu, NFS exports, the stack's .env)
+          │                        dnsmasq, boot menus, NFS exports, the stack's .env)
           └─ Runner                every command and file write goes through it
                ├─ run / write / mkdir / copy_tree / chmod / powershell   (changes)
                └─ capture / which / exists / glob / is_admin / url_*     (read-only questions)
@@ -39,6 +39,17 @@ The Tailscale auth key reaches `tailscale up` through a private temporary file
 (`--authkey file:<path>`). The Pi-hole password is only written to `.env` (mode 600). The NordVPN
 token has to be an argument of `nordvpn login`; it is masked in the output. Every secret is listed
 in `secrets=` so the runner masks it as `****`.
+
+## PXE boot flow
+
+```
+new computer -> DHCP (address: router or dnsmasq; boot file: dnsmasq)
+  BIOS: pxelinux.0 -> pxelinux.cfg/default     UEFI: bootx64.efi (shim) -> grubx64.efi -> grub/grub.cfg
+  -> kernel + initrd over TFTP -> installer or Clonezilla over NFS (read-only)
+     -> Clonezilla reads and writes disk images over NFS (/srv/pxe-images)
+```
+
+Both menus are rendered from the same `BootEntry` list (`installers/_pxe_boot.py`).
 
 ## Tailscale stack data flow
 

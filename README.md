@@ -36,6 +36,7 @@ network-kit                       # interactive menu (in a terminal; otherwise p
 network-kit help
 network-kit install static-ip --interface eth0 --address 192.168.4.139/24 --gateway 192.168.4.1 --apply
 network-kit install pxe --interface eth0 --static-ip 192.168.4.139 --dry-run
+network-kit install pxe --clone --proxy-dhcp --interface eth0 --static-ip 192.168.4.139   # also save and copy computers
 network-kit install tailscale --authkey --up          # asks for the auth key without echoing it
 network-kit install tailscale-stack                   # Pi-hole + Caddy on your Tailscale IP
 network-kit install nordvpn                           # asks for the token without echoing it
@@ -48,7 +49,7 @@ network-kit delete                                    # uninstall network-kit
 | Command                            | What it does                                                    | Guide |
 | ---------------------------------- | --------------------------------------------------------------- | ----- |
 | `install static-ip [...]`          | Static IPv4 address, or back to DHCP (macOS, Windows)            | [static-ip](docs/features/static-ip.md) |
-| `install pxe [...]`                | dnsmasq DHCP/TFTP + NFS boot server serving one image (Linux)    | [pxe](docs/features/pxe.md) |
+| `install pxe [...]`                | Network boot server (Linux): install an OS and, with `--clone`, save a computer as an image and copy it to new builds | [pxe](docs/features/pxe.md) |
 | `install tailscale [...]`          | Install Tailscale, optionally `tailscale up`                     | [tailscale](docs/features/tailscale.md) |
 | `install tailscale-stack [...]`    | Pi-hole DNS + Caddy HTTPS for your tailnet (Docker Compose)      | [tailscale-stack](docs/features/tailscale-stack.md) |
 | `install nordvpn [token]`          | Install NordVPN; on Linux log in, autoconnect and meshnet        | [nordvpn](docs/features/nordvpn.md) |
@@ -118,7 +119,7 @@ src/network_kit/
   runner.py           Runner: echoes and runs commands and file writes, or only echoes (dry run)
   platforms.py        detect_platform, InstallError, UnsupportedPlatformError
   installers/         one module per installer, plus the render_* functions for their files
-    static_ip.py  pxe.py  tailscale.py  tailscale_stack.py  nordvpn.py  ssh.py  python_venv.py
+    static_ip.py  pxe.py (menus in _pxe_boot.py)  tailscale.py  tailscale_stack.py  nordvpn.py  ssh.py  python_venv.py
   stacks/tailscale-stack/   docker-compose.yml, Caddyfile, .env.example and docs (package data)
   __main__.py         python -m network_kit
   py.typed            tells type checkers the package ships types

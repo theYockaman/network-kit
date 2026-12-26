@@ -62,6 +62,14 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `pxe --clone`: save a computer's disk as an image on the server and copy it to other computers
+  (Clonezilla), from the network boot menu. With `--images-dir`, `--image-clients`,
+  `--clonezilla-version` and `--clonezilla-iso`. The menu then starts the computer's own disk by
+  default.
+- `pxe --proxy-dhcp`: run next to a router's DHCP server instead of handing out addresses.
+- `pxe`: 64-bit UEFI computers can boot, with Secure Boot on. Before, only BIOS was configured.
+- `boot_entries`, `BootEntry`, `render_pxelinux_cfg`, `render_grub_cfg` and
+  `render_images_export` in `network_kit.installers`.
 - `menu`, `--version`, and `-n`/`--dry-run` before the command (applies to the menu too).
 - A Python API: `install_static_ip`, `install_pxe`, `install_tailscale`,
   `install_tailscale_stack`, `install_nordvpn`, `install_ssh`, `install_python`, their option
@@ -73,6 +81,11 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `pxe`: computers couldn't boot from the server. The menu's kernel and initrd were never copied to
+  the TFTP folder, nor was `ldlinux.c32`; `pxelinux` wasn't installed; the Ubuntu boot parameters
+  were wrong; and dnsmasq wasn't restarted to read its new config. `tftpd-hpa` is no longer
+  installed, and is turned off if present, because it competes with dnsmasq for the TFTP port.
+- `pxe`: an ISO that can't be network booted is now refused before the served image is deleted.
 - `pxe`: the ISO lookup fallbacks (releases page, cdimage) built broken URLs, because the Bash
   captured its own progress message along with the file name.
 - `pxe --dry-run` no longer stops with "ISO not found" when the ISO would be downloaded.
