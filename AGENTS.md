@@ -45,7 +45,7 @@ in this repo.
   `<Name>Options` dataclass (defaults are the old Bash scripts'), pure `render_*` functions for
   the files it writes, and `install_<name>(options, *, runner, platform) -> str` that makes the
   changes through the runner and returns a summary. `_packages.py` holds the apt, Homebrew and
-  winget steps.
+  winget steps, and `_pxe_boot.py` the PXE boot menus.
 - `src/network_kit/stacks/tailscale-stack/`: package data (compose file, Caddyfile,
   `.env.example`, docs), read with `importlib.resources`. Never add a real `.env` there.
 - `src/network_kit/runner.py`: `Runner` echoes each change as `+ <command>` (files as a

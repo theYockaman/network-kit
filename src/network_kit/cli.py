@@ -50,7 +50,7 @@ INSTALLERS: tuple[tuple[str, str, str, tuple[Platform, ...]], ...] = (
         "Configure a static IP address",
         ("linux", "macos", "windows"),
     ),
-    ("pxe", "Install PXE", "Set up a PXE boot server", ("linux",)),
+    ("pxe", "Install PXE", "Install, save and copy OSes over the network", ("linux",)),
     (
         "tailscale",
         "Install Tailscale",
@@ -76,7 +76,7 @@ Commands:
   (no command)                   Interactive menu in a terminal, else this help
   help                           Show this help
   install static-ip [...]        Configure a static IPv4 address
-  install pxe [...]              Set up a PXE boot server (Linux)
+  install pxe [...]              PXE boot server: install, save and copy OSes (Linux)
   install tailscale [...]        Install and configure Tailscale
   install tailscale-stack [...]  Deploy Pi-hole + Caddy for your tailnet (needs Docker, Tailscale)
   install nordvpn [token]        Install and configure NordVPN
@@ -98,6 +98,8 @@ Examples:
       Configure a static IP (Linux: netplan)
   {DIST_NAME} install pxe --interface eth0 --static-ip 192.168.4.139 --dry-run
       Preview a PXE server setup
+  {DIST_NAME} install pxe --clone --proxy-dhcp --interface eth0 --static-ip 192.168.4.139
+      Also save computers as images and copy them to new ones, next to the router's DHCP
   {DIST_NAME} install tailscale --authkey --up
       Install Tailscale and log in, asking for the auth key without echoing it
   {DIST_NAME} install nordvpn
@@ -209,7 +211,8 @@ def _pxe_parser() -> _Parser:
     d = PxeOptions()
     parser = _parser(
         "pxe",
-        "Set up a PXE boot server (dnsmasq DHCP/TFTP, NFS) serving one image. Linux only."
+        "Set up a PXE boot server (dnsmasq DHCP/TFTP, NFS) serving one image and, with --clone,"
+        " saving disks as images and copying them to other computers. Linux only."
         " Safe to re-run; re-run with other options to switch the served image.",
     )
     add = parser.add_argument
@@ -264,6 +267,40 @@ def _pxe_parser() -> _Parser:
         metavar="IP",
         default=d.dns_server,
         help=f"DNS server for DHCP clients (default: {d.dns_server})",
+    )
+    add(
+        "--proxy-dhcp",
+        action="store_true",
+        help="keep the network's own DHCP server (your router): only add the boot information."
+        " --dhcp-start, --dhcp-end, --gateway and --dns are then unused",
+    )
+    add(
+        "--clone",
+        action="store_true",
+        help="also serve Clonezilla: save a computer's disk as an image, copy it to others",
+    )
+    add(
+        "--clonezilla-iso",
+        metavar="PATH",
+        help="local Clonezilla live ISO, amd64 (default: download)",
+    )
+    add(
+        "--clonezilla-version",
+        metavar="VER",
+        default=d.clonezilla_version,
+        help=f"Clonezilla live release to download (default: {d.clonezilla_version})",
+    )
+    add(
+        "--images-dir",
+        metavar="PATH",
+        default=str(d.images_dir),
+        help=f"where saved images are kept (default: {d.images_dir})",
+    )
+    add(
+        "--image-clients",
+        metavar="CIDR",
+        default=d.image_clients,
+        help="network that may read and write saved images (default: the /24 of --static-ip)",
     )
     add("--tftp-root", metavar="PATH", default=str(d.tftp_root), help=f"(default: {d.tftp_root})")
     add("--nfs-root", metavar="PATH", default=str(d.nfs_root), help=f"(default: {d.nfs_root})")
@@ -432,6 +469,12 @@ def _do_install(
                     exports_file=path(opts.exports_file),
                     dnsmasq_conf=path(opts.dnsmasq_conf),
                     ubuntu_version=opts.ubuntu_version,
+                    proxy_dhcp=opts.proxy_dhcp,
+                    clone=opts.clone,
+                    clonezilla_iso=path(opts.clonezilla_iso) if opts.clonezilla_iso else None,
+                    clonezilla_version=opts.clonezilla_version,
+                    images_dir=path(opts.images_dir),
+                    image_clients=opts.image_clients,
                 ),
                 runner=runner,
                 platform=platform,
@@ -538,12 +581,17 @@ def _menu_args(name: str, platform: Platform, prompt: Prompt) -> list[str] | Non
             return args
         case "pxe":
             d_pxe = PxeOptions()
-            return [
+            args = [
                 "--interface",
                 ask("Network interface", d_pxe.interface),
                 "--static-ip",
                 ask("PXE server IP", d_pxe.static_ip),
             ]
+            if yes("Does a router on this network already hand out IP addresses (DHCP)?"):
+                args.append("--proxy-dhcp")
+            if yes("Also save computers as images and copy them to others?"):
+                args.append("--clone")
+            return args
         case "tailscale":
             args = []
             key = ask("Tailscale auth key (optional)", secret=True)

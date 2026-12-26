@@ -8,6 +8,9 @@ from fakes import FakeRunner, Prompter
 from network_kit import cli
 from network_kit.cli import HELP, main, run, uninstall_command
 
+UBUNTU_URL = "https://releases.ubuntu.com/24.04/ubuntu-24.04-live-server-amd64.iso"
+
+
 ARGS_LINUX_IP = ["--address", "10.0.0.5/24", "--gateway", "10.0.0.1"]
 
 
@@ -253,6 +256,29 @@ def test_pxe_options() -> None:
     assert "nfsroot=10.0.0.2:/nfs/custom" in runner.output
 
 
+def test_pxe_clone_options() -> None:
+    runner = FakeRunner(paths=["/isos/x.iso", "/isos/cz.iso"])
+    args = ["--image", "custom", "--custom-iso", "/isos/x.iso", "--static-ip", "10.0.0.2"]
+    args += ["--clone", "--clonezilla-iso", "/isos/cz.iso", "--proxy-dhcp"]
+    args += ["--images-dir", "/data/images", "--image-clients", "10.0.0.0/16"]
+    code, out = run(["install", "pxe", *args], runner=runner, platform="linux")
+    assert code == 0, out
+    assert "dhcp-range=10.0.0.2,proxy\n" in runner.output
+    assert "sudo mount -o loop /isos/cz.iso /mnt/iso" in runner.commands
+    assert "/data/images 10.0.0.0/16(rw,sync,no_subtree_check,all_squash)" in runner.output
+    assert "Saved images: /data/images\n" in out
+
+
+def test_pxe_clonezilla_version() -> None:
+    runner = FakeRunner(urls=[UBUNTU_URL])
+    args = ["install", "pxe", "--clone", "--clonezilla-version"]
+    assert run([*args, "3.3.5-12"], runner=runner, platform="linux")[0] == 0
+    assert "/clonezilla_live_stable/3.3.5-12/clonezilla-live-3.3.5-12-amd64.iso" in runner.output
+    code, out = run([*args, "latest"], runner=FakeRunner(), platform="linux")
+    assert code == 1
+    assert "--clonezilla-version must look like" in out
+
+
 def test_pxe_rejects_unknown_images() -> None:
     code, out = run(["install", "pxe", "--image", "arch"], runner=FakeRunner(), platform="linux")
     assert code == 2
@@ -451,11 +477,21 @@ def test_menu_static_ip_on_windows_confirms_in_the_installer() -> None:
 
 
 def test_menu_pxe() -> None:
-    runner = FakeRunner(paths=["/srv/nfs/pxe/ubuntu-lts"])
-    prompt = Prompter("2", "eth1", "", "0")
+    runner = FakeRunner(urls=[UBUNTU_URL])
+    prompt = Prompter("2", "eth1", "", "", "", "0")
     run(["menu"], runner=runner, platform="linux", prompt=prompt)
     assert "interface=eth1\n" in runner.output
     assert "nfsroot=192.168.4.139:" in runner.output
+    assert "dhcp-range=192.168.4.50,192.168.4.150,12h" in runner.output
+    assert "clonezilla" not in runner.output
+
+
+def test_menu_pxe_clone_next_to_a_router() -> None:
+    runner = FakeRunner(urls=[UBUNTU_URL])
+    prompt = Prompter("2", "eth1", "", "y", "y", "0")
+    run(["menu"], runner=runner, platform="linux", prompt=prompt)
+    assert "dhcp-range=192.168.4.139,proxy" in runner.output
+    assert "Saved images: /srv/pxe-images" in runner.output
 
 
 def test_menu_tailscale() -> None:
